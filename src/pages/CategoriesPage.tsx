@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useOutletContext } from "react-router-dom";
 
 import type { AppDispatch, RootState } from "../store";
 import { getCategories, deleteCategory } from "../store/thunks/categoryThunks";
@@ -8,6 +9,8 @@ import CreateCategoryModal from "../components/categories/CreateCategoryModal";
 import EditCategoryModal from "../components/categories/EditCategoryModal";
 
 import type { Category } from "../interfaces/category.interface";
+
+import { normalizeSearch } from "../utils/search/normalizeSearch";
 
 import {
   Page,
@@ -19,11 +22,16 @@ import {
   ActionButton,
   DeleteButton,
   Message,
-  ErrorMessage,
 } from "./CategoriesPage.styles";
+
+interface OutletContext {
+  search: string;
+}
 
 const CategoriesPage = () => {
   const dispatch = useDispatch<AppDispatch>();
+
+  const { search } = useOutletContext<OutletContext>();
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
@@ -67,12 +75,25 @@ const CategoriesPage = () => {
     }
   };
 
+  const normalizedSearch = normalizeSearch(search);
+
+  const filteredCategories = categories.filter((category) => {
+    if (!normalizedSearch) {
+      return true;
+    }
+
+    return (
+      normalizeSearch(category.title).includes(normalizedSearch) ||
+      normalizeSearch(category.description).includes(normalizedSearch)
+    );
+  });
+
   if (loading) {
-    return <Message>Loading categories...</Message>;
+    return "Loading categories...";
   }
 
   if (error) {
-    return <ErrorMessage>{error}</ErrorMessage>;
+    return error;
   }
 
   return (
@@ -85,7 +106,7 @@ const CategoriesPage = () => {
         </AddButton>
       </Header>
 
-      {categories.length === 0 ? (
+      {filteredCategories.length === 0 ? (
         <Message>No categories found.</Message>
       ) : (
         <Table>
@@ -99,9 +120,9 @@ const CategoriesPage = () => {
           </thead>
 
           <tbody>
-            {categories.map((category, index) => (
+            {filteredCategories.map((category, index) => (
               <tr key={category.id}>
-                <td>{index + 1}</td>
+                <td>#{index + 1}</td>
 
                 <td>{category.title}</td>
 
