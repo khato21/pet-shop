@@ -7,6 +7,8 @@ import type {
 
 import { get, create, update, remove } from "../../services/apiClient";
 
+import type { RootState } from "../index";
+
 const CATEGORIES_URL = "categories";
 
 const mapCategory = (category: CategoryApiResponse): Category => ({
@@ -15,12 +17,33 @@ const mapCategory = (category: CategoryApiResponse): Category => ({
   description: category.data.description,
 });
 
-export const getCategories = createAsyncThunk<Category[]>(
+export const getCategories = createAsyncThunk<
+  Category[],
+  void,
+  {
+    state: RootState;
+  }
+>(
   "categories/getCategories",
   async () => {
     const response = await get<CategoryApiResponse[]>(CATEGORIES_URL);
 
     return response.map(mapCategory);
+  },
+  {
+    condition: (_, { getState }) => {
+      const { categories } = getState();
+
+      if (categories.loading) {
+        return false;
+      }
+
+      if (categories.categories.length > 0) {
+        return false;
+      }
+
+      return true;
+    },
   },
 );
 

@@ -7,7 +7,11 @@ import type {
 
 import { get, create, update, remove } from "../../services/apiClient";
 
+import type { RootState } from "../index";
+
 const ANIMALS_URL = "animals";
+
+type AnimalInput = Omit<Animal, "id" | "createdAt" | "updatedAt">;
 
 const mapAnimal = (animal: AnimalApiResponse): Animal => ({
   id: animal.id,
@@ -18,21 +22,40 @@ const mapAnimal = (animal: AnimalApiResponse): Animal => ({
   isPopular: animal.data.isPopular,
   stock: animal.data.stock,
   imageUrl: animal.data.imageUrl,
+  createdAt: animal.createdAt,
+  updatedAt: animal.updatedAt,
 });
 
-export const getAnimals = createAsyncThunk<Animal[]>(
+export const getAnimals = createAsyncThunk<
+  Animal[],
+  void,
+  {
+    state: RootState;
+  }
+>(
   "animals/getAnimals",
   async () => {
     const response = await get<AnimalApiResponse[]>(ANIMALS_URL);
 
     return response.map(mapAnimal);
   },
+  {
+    condition: (_, { getState }) => {
+      const { animals } = getState();
+
+      if (animals.loading) {
+        return false;
+      }
+
+      return true;
+    },
+  },
 );
 
-export const createAnimal = createAsyncThunk<Animal, Omit<Animal, "id">>(
+export const createAnimal = createAsyncThunk<Animal, AnimalInput>(
   "animals/createAnimal",
   async (animal) => {
-    const response = await create<AnimalApiResponse[], Omit<Animal, "id">>(
+    const response = await create<AnimalApiResponse[], AnimalInput>(
       ANIMALS_URL,
       animal,
     );
@@ -45,14 +68,15 @@ export const updateAnimal = createAsyncThunk<
   Animal,
   {
     id: string;
-    animal: Omit<Animal, "id">;
+    animal: AnimalInput;
   }
 >("animals/updateAnimal", async ({ id, animal }) => {
-  await update<AnimalApiResponse, Omit<Animal, "id">>(ANIMALS_URL, id, animal);
+  await update<AnimalApiResponse, AnimalInput>(ANIMALS_URL, id, animal);
 
   return {
     id,
     ...animal,
+    updatedAt: new Date().toISOString(),
   };
 });
 

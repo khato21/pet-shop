@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useOutletContext } from "react-router-dom";
 
@@ -30,6 +30,8 @@ interface AdminLayoutContext {
   search: string;
 }
 
+const RECENTLY_CHANGED_DURATION = 3000;
+
 const AnimalsWithCategoriesPage = () => {
   const dispatch = useDispatch<AppDispatch>();
 
@@ -38,6 +40,31 @@ const AnimalsWithCategoriesPage = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
+
+  const [recentlyChangedAnimalId, setRecentlyChangedAnimalId] = useState<
+    string | null
+  >(null);
+
+  /*
+   * This stores the order currently used by the table.
+   *
+   * It is intentionally kept separately from the API response order.
+   * The API response can change after CREATE/UPDATE, but our table
+   * must remember the position an animal had before the change.
+   */
+  const [orderedAnimalIds, setOrderedAnimalIds] = useState<string[]>([]);
+
+  const orderedAnimalIdsRef = useRef<string[]>([]);
+
+  const previousRelationsRef = useRef<Map<string, string>>(new Map());
+
+  const initializedOrderRef = useRef(false);
+
+  const recentlyChangedTimeoutRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+
+  const previousOrderBeforeChangeRef = useRef<string[]>([]);
 
   const {
     animals,
@@ -67,9 +94,247 @@ const AnimalsWithCategoriesPage = () => {
 
   const error = animalsError || categoriesError || relationsError;
 
+  /*
+   * Creates a stable signature for every animal's relations.
+   *
+   * The order of relations in the API response does not matter here.
+   * We only want to know whether the actual category relations
+   * for an animal changed.
+   */
+  const createRelationsSnapshot = () => {
+    const snapshot = new Map<string, string>();
+
+    animals.forEach((animal) => {
+      const relations = animalWithCategories
+        .filter((relation) => relation.animal_id === animal.id)
+        .map((relation) => `${relation.id}:${relation.category_id}`)
+        .sort();
+
+      snapshot.set(animal.id, relations.join("|"));
+    });
+
+    return snapshot;
+  };
+
+  /*
+   * The normal/base order comes from the current API relation order.
+   *
+   * The first relation belonging to an animal determines its position.
+   *
+   * This is used only when we need to establish a new order,
+   * not to destroy the previous order after an UPDATE.
+   */
+  const getBaseAnimalIds = (): string[] => {
+    return animals
+      .filter((animal) =>
+        animalWithCategories.some(
+          (relation) => relation.animal_id === animal.id,
+        ),
+      )
+      .sort((animalA, animalB) => {
+        const animalARelationIndex = animalWithCategories.findIndex(
+          (relation) => relation.animal_id === animalA.id,
+        );
+
+        const animalBRelationIndex = animalWithCategories.findIndex(
+          (relation) => relation.animal_id === animalB.id,
+        );
+
+        return animalARelationIndex - animalBRelationIndex;
+      })
+      .map((animal) => animal.id);
+  };
+
+  /*
+   * Keep the table order synchronized with CREATE / UPDATE changes.
+   *
+   * Important:
+   *
+   * We do NOT simply use the newest API order after every change.
+   *
+   * Before a change, the table has an existing order.
+   * When an animal changes, we temporarily move that animal
+   * to the top.
+   *
+   * After the temporary period, we restore the exact previous order.
+   */
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+
+    const currentIds = getBaseAnimalIds();
+
+    if (!initializedOrderRef.current) {
+      orderedAnimalIdsRef.current = currentIds;
+      setOrderedAnimalIds(currentIds);
+
+      previousRelationsRef.current = createRelationsSnapshot();
+
+      initializedOrderRef.current = true;
+
+      return;
+    }
+
+    const previousRelations = previousRelationsRef.current;
+    const currentRelations = createRelationsSnapshot();
+
+    let changedAnimalId: string | null = null;
+
+    for (const animal of animals) {
+      const previousSignature = previousRelations.get(animal.id);
+      const currentSignature = currentRelations.get(animal.id);
+
+      if (previousSignature !== currentSignature) {
+        changedAnimalId = animal.id;
+        break;
+      }
+    }
+
+    /*
+     * If an animal has just received its first category,
+     * it did not exist in the previous table.
+     */
+    if (!changedAnimalId) {
+      for (const animalId of currentIds) {
+        if (!previousRelations.has(animalId)) {
+          changedAnimalId = animalId;
+          break;
+        }
+      }
+    }
+
+    if (changedAnimalId) {
+      /*
+       * Save the order BEFORE moving the changed animal to the top.
+       *
+       * This is the critical part that was missing before.
+       */
+      const previousOrder = orderedAnimalIdsRef.current.filter((id) =>
+        currentIds.includes(id),
+      );
+
+      previousOrderBeforeChangeRef.current = previousOrder;
+
+      /*
+       * If this is a completely new animal in the table,
+       * there is no old position.
+       *
+       * In that case we use the current base order as its
+       * final position after the temporary top display.
+       */
+      const wasAlreadyInTable = previousOrder.includes(changedAnimalId);
+
+      const temporaryOrder = [
+        changedAnimalId,
+        ...previousOrder.filter((id) => id !== changedAnimalId),
+      ];
+
+      /*
+       * Include any newly appearing IDs that were not present
+       * in the previous table.
+       */
+      currentIds.forEach((id) => {
+        if (!temporaryOrder.includes(id)) {
+          temporaryOrder.push(id);
+        }
+      });
+
+      orderedAnimalIdsRef.current = temporaryOrder;
+      setOrderedAnimalIds(temporaryOrder);
+
+      setRecentlyChangedAnimalId(changedAnimalId);
+
+      if (recentlyChangedTimeoutRef.current) {
+        clearTimeout(recentlyChangedTimeoutRef.current);
+      }
+
+      recentlyChangedTimeoutRef.current = setTimeout(() => {
+        setRecentlyChangedAnimalId(null);
+        recentlyChangedTimeoutRef.current = null;
+
+        /*
+         * Existing animal:
+         *
+         * Restore EXACTLY the order from before CREATE/UPDATE.
+         */
+        if (wasAlreadyInTable) {
+          const restoredOrder = [
+            ...previousOrderBeforeChangeRef.current,
+          ].filter((id) => currentIds.includes(id));
+
+          /*
+           * Safety: if another animal appeared while the timer
+           * was running, keep it in the table as well.
+           */
+          currentIds.forEach((id) => {
+            if (!restoredOrder.includes(id)) {
+              restoredOrder.push(id);
+            }
+          });
+
+          orderedAnimalIdsRef.current = restoredOrder;
+          setOrderedAnimalIds(restoredOrder);
+
+          return;
+        }
+
+        /*
+         * Completely new animal:
+         *
+         * There was no previous position, so after the temporary
+         * top display we use the normal API-based order.
+         */
+        orderedAnimalIdsRef.current = currentIds;
+        setOrderedAnimalIds(currentIds);
+      }, RECENTLY_CHANGED_DURATION);
+    } else {
+      /*
+       * No relation change:
+       *
+       * Keep the existing table order.
+       *
+       * Only remove IDs that no longer exist and append genuinely
+       * new IDs if necessary.
+       */
+      const synchronizedOrder = orderedAnimalIdsRef.current.filter((id) =>
+        currentIds.includes(id),
+      );
+
+      currentIds.forEach((id) => {
+        if (!synchronizedOrder.includes(id)) {
+          synchronizedOrder.push(id);
+        }
+      });
+
+      orderedAnimalIdsRef.current = synchronizedOrder;
+      setOrderedAnimalIds(synchronizedOrder);
+    }
+
+    previousRelationsRef.current = currentRelations;
+  }, [animals, animalWithCategories, loading]);
+
+  /*
+   * Cleanup the temporary timer when the page is unmounted.
+   */
+  useEffect(() => {
+    return () => {
+      if (recentlyChangedTimeoutRef.current) {
+        clearTimeout(recentlyChangedTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const handleAnimalCategoryAdded = () => {
     setIsAddModalOpen(false);
 
+    /*
+     * We still ask Redux for the updated relations.
+     *
+     * This is NOT a browser refresh.
+     * The page stays mounted and the local order logic above
+     * remembers the old position.
+     */
     dispatch(getAnimalWithCategories());
   };
 
@@ -80,6 +345,13 @@ const AnimalsWithCategoriesPage = () => {
   const handleManageModalClose = () => {
     setSelectedAnimal(null);
 
+    /*
+     * Fetch the updated relations.
+     *
+     * The effect above detects which animal changed,
+     * moves it temporarily to the top,
+     * and then restores its previous position.
+     */
     dispatch(getAnimalWithCategories());
   };
 
@@ -94,16 +366,33 @@ const AnimalsWithCategoriesPage = () => {
   /*
    * Only animals that have at least one relation
    * in animals_with_categories are displayed.
-   *
-   * One animal = one table row.
    */
-  const categorizedAnimals = animals.filter((animal) =>
-    animalWithCategories.some((relation) => relation.animal_id === animal.id),
-  );
+  const categorizedAnimals = orderedAnimalIds
+    .map((animalId) => animals.find((animal) => animal.id === animalId))
+    .filter((animal): animal is Animal => animal !== undefined)
+    .filter((animal) =>
+      animalWithCategories.some((relation) => relation.animal_id === animal.id),
+    );
+
+  /*
+   * If an animal has just changed, make sure it is visually
+   * at the top without changing the stored normal order.
+   */
+  const sortedAnimals = [...categorizedAnimals].sort((animalA, animalB) => {
+    if (recentlyChangedAnimalId === animalA.id) {
+      return -1;
+    }
+
+    if (recentlyChangedAnimalId === animalB.id) {
+      return 1;
+    }
+
+    return 0;
+  });
 
   const normalizedSearch = normalizeSearch(search);
 
-  const filteredAnimals = categorizedAnimals.filter((animal) => {
+  const filteredAnimals = sortedAnimals.filter((animal) => {
     if (!normalizedSearch) {
       return true;
     }
@@ -168,16 +457,16 @@ const AnimalsWithCategoriesPage = () => {
               );
 
               /*
-               * One visual Relation ID for one animal.
+               * Use the latest relation of this animal
+               * as the visual Relation ID.
                *
-               * The real relation UUIDs stay inside
-               * animalRelations and are used by
-               * ManageCategoriesModal.
+               * The relation array is ordered by the API,
+               * with the newest relation first.
                */
-              const firstRelation = animalRelations[0];
+              const lastRelation = animalRelations[0];
 
               const relationIndex = animalWithCategories.findIndex(
-                (relation) => relation.id === firstRelation.id,
+                (relation) => relation.id === lastRelation.id,
               );
 
               return (

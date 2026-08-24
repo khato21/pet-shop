@@ -4,6 +4,8 @@ import type { AppDispatch, RootState } from "../../store";
 
 import { deleteAnimalWithCategory } from "../../store/thunks/animalWithCategoryThunks";
 
+import { showError } from "../../utils/toast/toast";
+
 import {
   Overlay,
   Modal,
@@ -42,7 +44,11 @@ const DeleteAnimalCategoryModal = ({
       await dispatch(deleteAnimalWithCategory(relationId)).unwrap();
 
       onDeleted();
-    } catch {}
+    } catch {
+      const message = error || "Failed to remove animal from category.";
+
+      showError(message);
+    }
   };
 
   return (

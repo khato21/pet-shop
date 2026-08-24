@@ -12,6 +12,8 @@ import type { Category } from "../interfaces/category.interface";
 
 import { normalizeSearch } from "../utils/search/normalizeSearch";
 
+import { useWebSocket } from "../hooks/useWebSocket";
+
 import {
   Page,
   Header,
@@ -33,11 +35,17 @@ const CategoriesPage = () => {
 
   const { search } = useOutletContext<OutletContext>();
 
+  const { sendMessage } = useWebSocket();
+
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(
     null,
   );
+
+  const [lastUpdatedCategoryId, setLastUpdatedCategoryId] = useState<
+    string | null
+  >(null);
 
   const { categories, loading, error } = useSelector(
     (state: RootState) => state.categories,
@@ -49,6 +57,15 @@ const CategoriesPage = () => {
 
   const handleCategoryCreated = () => {
     setIsCreateModalOpen(false);
+
+    sendMessage(
+      JSON.stringify({
+        type: "RESOURCE_CHANGED",
+        source: "ADMIN",
+        action: "CREATE",
+        resource: "categories",
+      }),
+    );
   };
 
   const handleEditClick = (category: Category) => {
@@ -56,6 +73,20 @@ const CategoriesPage = () => {
   };
 
   const handleCategoryUpdated = () => {
+    if (selectedCategory) {
+      setLastUpdatedCategoryId(selectedCategory.id);
+
+      sendMessage(
+        JSON.stringify({
+          type: "RESOURCE_CHANGED",
+          source: "ADMIN",
+          action: "UPDATE",
+          resource: "categories",
+          id: selectedCategory.id,
+        }),
+      );
+    }
+
     setSelectedCategory(null);
   };
 
@@ -70,22 +101,45 @@ const CategoriesPage = () => {
 
     try {
       await dispatch(deleteCategory(id)).unwrap();
-    } catch {
-      // Error is handled by Redux state.
-    }
+
+      sendMessage(
+        JSON.stringify({
+          type: "RESOURCE_CHANGED",
+          source: "ADMIN",
+          action: "DELETE",
+          resource: "categories",
+          id,
+        }),
+      );
+    } catch {}
   };
 
   const normalizedSearch = normalizeSearch(search);
 
-  const filteredCategories = categories.filter((category) => {
-    if (!normalizedSearch) {
-      return true;
+  const filteredCategories = categories
+    .filter((category) => {
+      if (!normalizedSearch) {
+        return true;
+      }
+
+      return (
+        normalizeSearch(category.title).includes(normalizedSearch) ||
+        normalizeSearch(category.description).includes(normalizedSearch)
+      );
+    })
+    .slice()
+    .reverse();
+
+  const sortedCategories = filteredCategories.sort((categoryA, categoryB) => {
+    if (lastUpdatedCategoryId === categoryA.id) {
+      return -1;
     }
 
-    return (
-      normalizeSearch(category.title).includes(normalizedSearch) ||
-      normalizeSearch(category.description).includes(normalizedSearch)
-    );
+    if (lastUpdatedCategoryId === categoryB.id) {
+      return 1;
+    }
+
+    return 0;
   });
 
   if (loading) {
@@ -106,7 +160,7 @@ const CategoriesPage = () => {
         </AddButton>
       </Header>
 
-      {filteredCategories.length === 0 ? (
+      {sortedCategories.length === 0 ? (
         <Message>No categories found.</Message>
       ) : (
         <Table>
@@ -120,7 +174,7 @@ const CategoriesPage = () => {
           </thead>
 
           <tbody>
-            {filteredCategories.map((category, index) => (
+            {sortedCategories.map((category, index) => (
               <tr key={category.id}>
                 <td>#{index + 1}</td>
 

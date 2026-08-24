@@ -14,12 +14,15 @@ export const Overlay = styled.div`
 
   z-index: 1000;
 
-  overflow-y: auto;
+  overflow: hidden;
+
+  box-sizing: border-box;
 `;
 
 export const Modal = styled.div`
   width: 100%;
   max-width: 520px;
+  max-height: calc(100vh - 110px);
 
   padding: 32px;
 
@@ -29,6 +32,11 @@ export const Modal = styled.div`
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
 
   box-sizing: border-box;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  scrollbar-gutter: stable;
 `;
 
 export const Title = styled.h2`

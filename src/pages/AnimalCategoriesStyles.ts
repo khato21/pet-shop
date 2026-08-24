@@ -3,10 +3,12 @@ import styled from "styled-components";
 export const Page = styled.div`
   min-height: 100vh;
 
-  padding: 40px;
+  padding: 35px 36px 40px;
 
-  background: #16171e;
-  color: #ffffff;
+  background: #ffffff;
+  color: #3f3f3f;
+
+  box-sizing: border-box;
 `;
 
 export const Header = styled.div`
@@ -22,6 +24,8 @@ export const Title = styled.h1`
 
   font-size: 42px;
   font-weight: 700;
+
+  color: #252525;
 `;
 
 export const AddButton = styled.button`
@@ -69,10 +73,13 @@ export const ManageButton = styled.button`
 export const Table = styled.table`
   width: 100%;
 
+  table-layout: fixed;
+
   border-collapse: collapse;
 
-  background: #1f2028;
+  background: #ffffff;
 
+  border: 1px solid #d9d9d9;
   border-radius: 12px;
 
   overflow: hidden;
@@ -83,26 +90,61 @@ export const Table = styled.table`
 
     text-align: left;
 
-    border-bottom: 1px solid #353640;
+    border-right: 1px solid #d9d9d9;
+    border-bottom: 1px solid #d9d9d9;
+
+    box-sizing: border-box;
+  }
+
+  th:last-child,
+  td:last-child {
+    border-right: none;
   }
 
   th {
-    background: #252631;
+    background: #f5f5f5;
 
-    color: #d1d5db;
+    color: #3f3f3f;
 
     font-size: 14px;
     font-weight: 600;
   }
 
   td {
-    color: #e5e7eb;
+    background: #ffffff;
+
+    color: #4a4a4a;
 
     font-size: 15px;
+
+    vertical-align: middle;
+
+    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 
   tbody tr:last-child td {
     border-bottom: none;
+  }
+
+  th:nth-child(1),
+  td:nth-child(1) {
+    width: 15%;
+  }
+
+  th:nth-child(2),
+  td:nth-child(2) {
+    width: 25%;
+  }
+
+  th:nth-child(3),
+  td:nth-child(3) {
+    width: 30%;
+  }
+
+  th:nth-child(4),
+  td:nth-child(4) {
+    width: 30%;
   }
 `;
 
@@ -138,7 +180,7 @@ export const DeleteButton = styled.button`
 export const Message = styled.p`
   margin: 0;
 
-  color: #9ca3af;
+  color: #6b7280;
 
   font-size: 18px;
 

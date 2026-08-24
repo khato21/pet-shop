@@ -4,7 +4,10 @@ import type { AnimalWithCategory } from "../../interfaces/animal-with-category.i
 
 import { get, create, remove } from "../../services/apiClient";
 
+import type { RootState } from "../index";
+
 const ANIMALS_WITH_CATEGORIES_URL = "animals_with_categories";
+const WEBSOCKET_URL = "ws://localhost:3001";
 
 interface AnimalWithCategoryApiResponse {
   id: string;
@@ -25,7 +28,57 @@ const mapAnimalWithCategory = (
   category_id: relation.data.category_id,
 });
 
-export const getAnimalWithCategories = createAsyncThunk<AnimalWithCategory[]>(
+const notifyWebSocket = (
+  action: "CREATE" | "DELETE",
+  id?: string,
+): Promise<void> => {
+  return new Promise((resolve) => {
+    const socket = new WebSocket(WEBSOCKET_URL);
+
+    const message = JSON.stringify({
+      type: "RESOURCE_CHANGED",
+      source: "ADMIN",
+      action,
+      resource: ANIMALS_WITH_CATEGORIES_URL,
+      id,
+    });
+
+    socket.onopen = () => {
+      console.log("[WebSocket] Admin connected");
+
+      socket.send(message);
+
+      console.log("[WebSocket] Change sent:", {
+        source: "ADMIN",
+        action,
+        resource: ANIMALS_WITH_CATEGORIES_URL,
+        id,
+      });
+
+      socket.close();
+      resolve();
+    };
+
+    socket.onerror = (error) => {
+      console.error("[WebSocket] Failed to notify server:", error);
+
+      socket.close();
+      resolve();
+    };
+
+    socket.onclose = () => {
+      console.log("[WebSocket] Admin disconnected");
+    };
+  });
+};
+
+export const getAnimalWithCategories = createAsyncThunk<
+  AnimalWithCategory[],
+  void,
+  {
+    state: RootState;
+  }
+>(
   "animalWithCategories/getAnimalWithCategories",
   async () => {
     const response = await get<AnimalWithCategoryApiResponse[]>(
@@ -33,6 +86,21 @@ export const getAnimalWithCategories = createAsyncThunk<AnimalWithCategory[]>(
     );
 
     return response.map(mapAnimalWithCategory);
+  },
+  {
+    condition: (_, { getState }) => {
+      const { animalWithCategories } = getState();
+
+      if (animalWithCategories.loading) {
+        return false;
+      }
+
+      if (animalWithCategories.animalWithCategories.length > 0) {
+        return false;
+      }
+
+      return true;
+    },
   },
 );
 
@@ -45,13 +113,19 @@ export const createAnimalWithCategory = createAsyncThunk<
     Omit<AnimalWithCategory, "id">
   >(ANIMALS_WITH_CATEGORIES_URL, relation);
 
-  return mapAnimalWithCategory(response[0]);
+  const createdRelation = mapAnimalWithCategory(response[0]);
+
+  await notifyWebSocket("CREATE", createdRelation.id);
+
+  return createdRelation;
 });
 
 export const deleteAnimalWithCategory = createAsyncThunk<string, string>(
   "animalWithCategories/deleteAnimalWithCategory",
   async (id) => {
     await remove(ANIMALS_WITH_CATEGORIES_URL, id);
+
+    await notifyWebSocket("DELETE", id);
 
     return id;
   },

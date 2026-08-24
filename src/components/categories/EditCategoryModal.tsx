@@ -5,6 +5,7 @@ import type { AppDispatch } from "../../store";
 import type { Category } from "../../interfaces/category.interface";
 
 import { updateCategory } from "../../store/thunks/categoryThunks";
+import { showError } from "../../utils/toast/toast";
 
 import {
   Overlay,
@@ -69,14 +70,22 @@ const EditCategoryModal = ({
     const titleError = validateText(trimmedTitle);
 
     if (titleError) {
-      setValidationError(`Category title: ${titleError}`);
+      const message = `Category title: ${titleError}`;
+
+      setValidationError(message);
+      showError(message);
+
       return;
     }
 
     const descriptionError = validateText(trimmedDescription);
 
     if (descriptionError) {
-      setValidationError(`Category description: ${descriptionError}`);
+      const message = `Category description: ${descriptionError}`;
+
+      setValidationError(message);
+      showError(message);
+
       return;
     }
 
@@ -96,7 +105,10 @@ const EditCategoryModal = ({
 
       onUpdated();
     } catch {
-      setValidationError("Failed to update category.");
+      const message = "Failed to update category.";
+
+      setValidationError(message);
+      showError(message);
     } finally {
       setSubmitting(false);
     }

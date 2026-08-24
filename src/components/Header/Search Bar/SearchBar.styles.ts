@@ -9,7 +9,7 @@ export const SearchWrapper = styled.div`
 
   padding: 0 24px;
 
-  background-color: #23242d;
+  background-color: #ffffff;
   border: 1px solid #30313c;
   border-radius: 10px;
 
@@ -31,7 +31,7 @@ export const SearchInput = styled.input`
 
   background: transparent;
 
-  color: #f5f5f7;
+  color: #252525;
   font-size: 20px;
 
   &::placeholder {

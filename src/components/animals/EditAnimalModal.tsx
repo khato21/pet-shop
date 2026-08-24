@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
+import { toast } from "react-toastify";
 
 import type { AppDispatch } from "../../store";
 import type { Animal } from "../../interfaces/animal.interface";
@@ -29,7 +30,7 @@ import {
 interface EditAnimalModalProps {
   animal: Animal;
   onClose: () => void;
-  onUpdated: () => void;
+  onUpdated: (animalId: string) => void;
 }
 
 const EditAnimalModal = ({
@@ -47,7 +48,6 @@ const EditAnimalModal = ({
   const [stock, setStock] = useState(String(animal.stock));
   const [imageUrl, setImageUrl] = useState(animal.imageUrl);
 
-  const [validationError, setValidationError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [converting, setConverting] = useState(false);
 
@@ -61,11 +61,31 @@ const EditAnimalModal = ({
       return "This field is required.";
     }
 
-    if (!/^[a-zA-Zა-ჰ]+(?:[\s-][a-zA-Zა-ჰ]+)*$/.test(trimmedValue)) {
-      return "This field must contain only letters, spaces or hyphens.";
+    if (!/^[a-zA-Zა-ჰ]+(?:[\s,.'’\-]+[a-zA-Zა-ჰ]+)*[.]?$/.test(trimmedValue)) {
+      return "This field must contain only letters, spaces, commas, periods, apostrophes or hyphens.";
     }
 
-    const lettersOnly = trimmedValue.replace(/[\s-]/g, "");
+    const lettersOnly = trimmedValue.replace(/[\s,.'’\-]/g, "");
+
+    if (lettersOnly.length < 2) {
+      return "This field must contain at least 2 letters.";
+    }
+
+    return "";
+  };
+
+  const validateDescription = (value: string): string => {
+    const trimmedValue = value.trim();
+
+    if (!trimmedValue) {
+      return "This field is required.";
+    }
+
+    if (/[^a-zA-Zა-ჰ\s,.'’\-]/.test(trimmedValue)) {
+      return "This field must contain only letters, spaces, commas, periods, apostrophes or hyphens.";
+    }
+
+    const lettersOnly = trimmedValue.replace(/[\s,.'’\-]/g, "");
 
     if (lettersOnly.length < 2) {
       return "This field must contain at least 2 letters.";
@@ -89,6 +109,10 @@ const EditAnimalModal = ({
 
     if (price <= 0) {
       return "Price must be greater than 0.";
+    }
+
+    if (price > Number.MAX_SAFE_INTEGER) {
+      return "Price is too large.";
     }
 
     return "";
@@ -115,27 +139,56 @@ const EditAnimalModal = ({
       return "Stock cannot be negative.";
     }
 
+    if (stockValue > Number.MAX_SAFE_INTEGER) {
+      return "Stock is too large.";
+    }
+
     return "";
   };
 
-  const validateImageUrl = (value: string): string => {
+  /*
+   * First checks that the value is a real HTTP/HTTPS URL.
+   *
+   * Then actually tries to load the URL as an image.
+   * This prevents a normal webpage/text URL from being
+   * accepted as an image URL.
+   */
+  const validateImageUrl = async (value: string): Promise<string> => {
     const trimmedValue = value.trim();
 
     if (!trimmedValue) {
       return "Image URL is required.";
     }
 
+    let parsedUrl: URL;
+
     try {
-      new URL(trimmedValue);
-      return "";
+      parsedUrl = new URL(trimmedValue);
     } catch {
       return "Please enter a valid image URL.";
     }
+
+    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+      return "Image URL must use http or https.";
+    }
+
+    return new Promise((resolve) => {
+      const image = new Image();
+
+      image.onload = () => {
+        resolve("");
+      };
+
+      image.onerror = () => {
+        resolve("The provided URL does not point to a valid image.");
+      };
+
+      image.src = trimmedValue;
+    });
   };
 
   const handleGELChange = (value: string) => {
     setPriceGEL(value);
-    setValidationError("");
 
     if (conversionTimeoutRef.current !== null) {
       window.clearTimeout(conversionTimeoutRef.current);
@@ -169,7 +222,7 @@ const EditAnimalModal = ({
         }
 
         setPriceUSD("");
-        setValidationError("Failed to convert currency. Please try again.");
+        toast.error("Failed to convert currency. Please try again.");
       } finally {
         if (conversionRequestRef.current === requestId) {
           setConverting(false);
@@ -192,7 +245,7 @@ const EditAnimalModal = ({
     event.preventDefault();
 
     if (converting) {
-      setValidationError("Please wait until currency conversion is completed.");
+      toast.error("Please wait until currency conversion is completed.");
       return;
     }
 
@@ -206,46 +259,50 @@ const EditAnimalModal = ({
     const nameError = validateText(trimmedName);
 
     if (nameError) {
-      setValidationError(`Animal name: ${nameError}`);
+      toast.error(`Animal name: ${nameError}`);
       return;
     }
 
     const priceGELError = validatePrice(trimmedPriceGEL);
 
     if (priceGELError) {
-      setValidationError(`Price GEL: ${priceGELError}`);
+      toast.error(`Price GEL: ${priceGELError}`);
       return;
     }
 
     const priceUSDError = validatePrice(trimmedPriceUSD);
 
     if (priceUSDError) {
-      setValidationError(`Price USD: ${priceUSDError}`);
+      toast.error(`Price USD: ${priceUSDError}`);
       return;
     }
 
-    const descriptionError = validateText(trimmedDescription);
+    const descriptionError = validateDescription(trimmedDescription);
 
     if (descriptionError) {
-      setValidationError(`Animal description: ${descriptionError}`);
+      toast.error(`Animal description: ${descriptionError}`);
       return;
     }
 
     const stockError = validateStock(trimmedStock);
 
     if (stockError) {
-      setValidationError(`Stock: ${stockError}`);
+      toast.error(`Stock: ${stockError}`);
       return;
     }
 
-    const imageUrlError = validateImageUrl(trimmedImageUrl);
+    /*
+     * The image is checked only after all other validations pass.
+     * The URL must not only have URL syntax — it must actually
+     * load as an image.
+     */
+    const imageUrlError = await validateImageUrl(trimmedImageUrl);
 
     if (imageUrlError) {
-      setValidationError(imageUrlError);
+      toast.error(`Image URL: ${imageUrlError}`);
       return;
     }
 
-    setValidationError("");
     setSubmitting(true);
 
     try {
@@ -264,9 +321,9 @@ const EditAnimalModal = ({
         }),
       ).unwrap();
 
-      onUpdated();
+      onUpdated(animal.id);
     } catch {
-      setValidationError("Failed to update animal.");
+      toast.error("Failed to update animal.");
     } finally {
       setSubmitting(false);
     }
@@ -277,7 +334,7 @@ const EditAnimalModal = ({
       <Modal>
         <Title>Edit Animal</Title>
 
-        <Form onSubmit={handleSubmit}>
+        <Form onSubmit={handleSubmit} noValidate>
           <Field>
             <Label htmlFor="edit-animal-name">Name</Label>
 
@@ -287,7 +344,6 @@ const EditAnimalModal = ({
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
-                setValidationError("");
               }}
               placeholder="Enter animal name"
             />
@@ -331,7 +387,6 @@ const EditAnimalModal = ({
               value={description}
               onChange={(event) => {
                 setDescription(event.target.value);
-                setValidationError("");
               }}
               placeholder="Enter animal description"
               rows={4}
@@ -345,7 +400,6 @@ const EditAnimalModal = ({
               checked={isPopular}
               onChange={(event) => {
                 setIsPopular(event.target.checked);
-                setValidationError("");
               }}
             />
 
@@ -365,7 +419,6 @@ const EditAnimalModal = ({
               value={stock}
               onChange={(event) => {
                 setStock(event.target.value);
-                setValidationError("");
               }}
               placeholder="Enter stock quantity"
             />
@@ -380,15 +433,12 @@ const EditAnimalModal = ({
               value={imageUrl}
               onChange={(event) => {
                 setImageUrl(event.target.value);
-                setValidationError("");
               }}
               placeholder="Enter image URL"
             />
           </Field>
 
           {converting && <ErrorMessage>Converting currency...</ErrorMessage>}
-
-          {validationError && <ErrorMessage>{validationError}</ErrorMessage>}
 
           <Actions>
             <CancelButton type="button" onClick={onClose} disabled={submitting}>

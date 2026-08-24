@@ -1,14 +1,16 @@
 import styled from "styled-components";
 
 export const SidebarWrapper = styled.aside`
-  width: 203px;
-  min-width: 203px;
+  width: 230px;
+  min-width: 230px;
   min-height: calc(100vh - 90px);
 
   padding: 24px 16px;
 
-  background: #15161d;
-  border-right: 1px solid #2a2c36;
+  background: #ffffff;
+  border-right: 1px solid #e6e6e6;
+
+  box-sizing: border-box;
 `;
 
 export const Navigation = styled.nav`
@@ -26,26 +28,35 @@ export const NavigationLink = styled.a`
 
   padding: 12px 16px;
 
+  border: 1px solid transparent;
   border-radius: 8px;
 
-  color: #c8cad2;
+  color: #3f3f3f;
   text-decoration: none;
 
   font-size: 16px;
   font-weight: 500;
 
+  box-sizing: border-box;
+
   transition:
     background-color 0.2s ease,
+    border-color 0.2s ease,
     color 0.2s ease;
 
   &:hover {
-    background: #22242d;
-    color: #ffffff;
+    background: transparent;
+    border-color: #e5e0d8;
+    color: #252525;
   }
 
   &.active {
-    background: #22242d;
-    color: #ffffff;
+    background: #e5e0d8;
+    color: #252525;
+  }
+
+  &:nth-child(3) {
+    white-space: normal;
   }
 `;
 
@@ -57,4 +68,6 @@ export const Icon = styled.span`
   justify-content: center;
 
   font-size: 20px;
+
+  color: inherit;
 `;

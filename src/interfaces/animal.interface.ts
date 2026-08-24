@@ -7,6 +7,8 @@ export interface Animal {
   isPopular: boolean;
   stock: number;
   imageUrl: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AnimalApiResponse {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
+import { toast } from "react-toastify";
 
 import type { AppDispatch } from "../../store";
 import { createAnimal } from "../../store/thunks/animalThunks";
@@ -43,6 +44,11 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
   const conversionTimeoutRef = useRef<number | null>(null);
   const conversionRequestRef = useRef(0);
 
+  const showValidationError = (message: string) => {
+    setValidationError(message);
+    toast.error(message);
+  };
+
   const validateText = (value: string): string => {
     const trimmedValue = value.trim();
 
@@ -50,11 +56,11 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
       return "This field is required.";
     }
 
-    if (!/^[a-zA-Zა-ჰ]+(?:[\s-][a-zA-Zა-ჰ]+)*$/.test(trimmedValue)) {
-      return "This field must contain only letters, spaces or hyphens.";
+    if (!/^[a-zA-Zა-ჰ]+(?:[\s,.'’\-]+[a-zA-Zა-ჰ]+)*[.]?$/.test(trimmedValue)) {
+      return "This field must contain only letters, spaces, commas, periods, apostrophes or hyphens.";
     }
 
-    const lettersOnly = trimmedValue.replace(/[\s-]/g, "");
+    const lettersOnly = trimmedValue.replace(/[\s,.'’\-]/g, "");
 
     if (lettersOnly.length < 2) {
       return "This field must contain at least 2 letters.";
@@ -70,6 +76,10 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
       return "Price is required.";
     }
 
+    if (!/^\d+(?:\.\d+)?$/.test(trimmedValue)) {
+      return "Price must be a valid number.";
+    }
+
     const price = Number(trimmedValue);
 
     if (!Number.isFinite(price)) {
@@ -78,6 +88,10 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
 
     if (price <= 0) {
       return "Price must be greater than 0.";
+    }
+
+    if (price > Number.MAX_SAFE_INTEGER) {
+      return "Price is too large.";
     }
 
     return "";
@@ -90,6 +104,10 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
 
     const stockValue = Number(value);
 
+    if (!Number.isFinite(stockValue)) {
+      return "Stock must be a valid number.";
+    }
+
     if (!Number.isInteger(stockValue)) {
       return "Stock must be a whole number.";
     }
@@ -101,7 +119,7 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
     return "";
   };
 
-  const validateImageUrl = (value: string): string => {
+  const validateImageUrl = async (value: string): Promise<string> => {
     const trimmedValue = value.trim();
 
     if (!trimmedValue) {
@@ -110,10 +128,23 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
 
     try {
       new URL(trimmedValue);
-      return "";
     } catch {
       return "Please enter a valid image URL.";
     }
+
+    return new Promise((resolve) => {
+      const image = new Image();
+
+      image.onload = () => {
+        resolve("");
+      };
+
+      image.onerror = () => {
+        resolve("Image URL is invalid or the image could not be loaded.");
+      };
+
+      image.src = trimmedValue;
+    });
   };
 
   const handleGELChange = (value: string) => {
@@ -129,7 +160,12 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
 
     const amount = Number(value);
 
-    if (!value.trim() || !Number.isFinite(amount) || amount <= 0) {
+    if (
+      !value.trim() ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      amount > Number.MAX_SAFE_INTEGER
+    ) {
       setPriceUSD("");
       setConverting(false);
       return;
@@ -152,7 +188,7 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
         }
 
         setPriceUSD("");
-        setValidationError("Failed to convert currency. Please try again.");
+        showValidationError("Failed to convert currency. Please try again.");
       } finally {
         if (conversionRequestRef.current === requestId) {
           setConverting(false);
@@ -175,7 +211,9 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
     event.preventDefault();
 
     if (converting) {
-      setValidationError("Please wait until currency conversion is completed.");
+      showValidationError(
+        "Please wait until currency conversion is completed.",
+      );
       return;
     }
 
@@ -184,40 +222,43 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
     const gelError = validatePrice(priceGEL);
     const usdError = validatePrice(priceUSD);
     const stockError = validateStock(stock);
-    const imageError = validateImageUrl(imageUrl);
 
     if (nameError) {
-      setValidationError(`Animal name: ${nameError}`);
+      showValidationError(`Animal name: ${nameError}`);
       return;
     }
 
     if (gelError) {
-      setValidationError(`Price GEL: ${gelError}`);
+      showValidationError(`Price GEL: ${gelError}`);
       return;
     }
 
     if (usdError) {
-      setValidationError(`Price USD: ${usdError}`);
+      showValidationError(`Price USD: ${usdError}`);
       return;
     }
 
     if (descriptionError) {
-      setValidationError(`Description: ${descriptionError}`);
+      showValidationError(`Description: ${descriptionError}`);
       return;
     }
 
     if (stockError) {
-      setValidationError(`Stock: ${stockError}`);
+      showValidationError(`Stock: ${stockError}`);
       return;
     }
 
+    setSubmitting(true);
+
+    const imageError = await validateImageUrl(imageUrl);
+
     if (imageError) {
-      setValidationError(`Image URL: ${imageError}`);
+      setSubmitting(false);
+      showValidationError(`Image URL: ${imageError}`);
       return;
     }
 
     setValidationError("");
-    setSubmitting(true);
 
     try {
       await dispatch(
@@ -234,7 +275,7 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
 
       onCreated();
     } catch {
-      setValidationError("Failed to create animal.");
+      showValidationError("Failed to create animal.");
     } finally {
       setSubmitting(false);
     }
@@ -267,7 +308,6 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
             <Input
               id="animal-price-gel"
               type="number"
-              min="0.01"
               step="0.01"
               value={priceGEL}
               onChange={(event) => {
@@ -312,7 +352,6 @@ const CreateAnimalModal = ({ onClose, onCreated }: CreateAnimalModalProps) => {
             <Input
               id="animal-stock"
               type="number"
-              min="0"
               step="1"
               value={stock}
               onChange={(event) => {

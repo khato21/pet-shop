@@ -3,6 +3,7 @@ import { useDispatch } from "react-redux";
 
 import type { AppDispatch } from "../../store";
 import { createCategory } from "../../store/thunks/categoryThunks";
+import { showError } from "../../utils/toast/toast";
 
 import {
   Overlay,
@@ -87,6 +88,14 @@ const CreateCategoryModal = ({
     setTitleError(newTitleError);
     setDescriptionError(newDescriptionError);
 
+    if (newTitleError) {
+      showError(newTitleError);
+    }
+
+    if (newDescriptionError) {
+      showError(newDescriptionError);
+    }
+
     if (newTitleError || newDescriptionError) {
       return;
     }
@@ -103,7 +112,10 @@ const CreateCategoryModal = ({
 
       onCreated();
     } catch {
-      setTitleError("Failed to create category.");
+      const errorMessage = "Failed to create category.";
+
+      setTitleError(errorMessage);
+      showError(errorMessage);
     } finally {
       setSubmitting(false);
     }

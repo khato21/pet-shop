@@ -21,9 +21,11 @@ const animalSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      // GET
       .addCase(getAnimals.pending, (state) => {
-        state.loading = true;
+        if (state.animals.length === 0) {
+          state.loading = true;
+        }
+
         state.error = null;
       })
       .addCase(getAnimals.fulfilled, (state, action) => {
@@ -35,13 +37,13 @@ const animalSlice = createSlice({
         state.error = action.error.message ?? "Failed to get animals";
       })
 
-      // POST
       .addCase(createAnimal.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
       .addCase(createAnimal.fulfilled, (state, action) => {
         state.loading = false;
+
         state.animals.push(action.payload);
       })
       .addCase(createAnimal.rejected, (state, action) => {
@@ -49,7 +51,6 @@ const animalSlice = createSlice({
         state.error = action.error.message ?? "Failed to create animal";
       })
 
-      // PUT
       .addCase(updateAnimal.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -62,7 +63,10 @@ const animalSlice = createSlice({
         );
 
         if (index !== -1) {
-          state.animals[index] = action.payload;
+          state.animals[index] = {
+            ...action.payload,
+            createdAt: state.animals[index].createdAt,
+          };
         }
       })
       .addCase(updateAnimal.rejected, (state, action) => {
@@ -70,7 +74,6 @@ const animalSlice = createSlice({
         state.error = action.error.message ?? "Failed to update animal";
       })
 
-      // DELETE
       .addCase(deleteAnimal.pending, (state) => {
         state.loading = true;
         state.error = null;

@@ -7,15 +7,15 @@ export const HeaderWrapper = styled.header`
   display: flex;
   align-items: center;
 
-  background: #15161d;
-  color: #f5f5f7;
+  background: #ffffff;
+  color: #252525;
 
-  border-bottom: 1px solid #2a2c36;
+  box-sizing: border-box;
 `;
 
 export const SidebarHeader = styled.div`
-  width: 203px;
-  min-width: 203px;
+  width: 230px;
+  min-width: 230px;
 
   height: 100%;
 
@@ -24,7 +24,9 @@ export const SidebarHeader = styled.div`
 
   padding: 0 24px;
 
-  border-right: 1px solid #2a2c36;
+  border-right: 1px solid #e6e6e6;
+
+  box-sizing: border-box;
 `;
 
 export const Logo = styled.div`
@@ -32,19 +34,33 @@ export const Logo = styled.div`
   align-items: center;
   gap: 10px;
 
+  color: #252525;
+
   font-size: 20px;
   font-weight: 600;
+  white-space: nowrap;
 `;
 
 export const LogoIcon = styled.span`
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
 
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
 
   border-radius: 50%;
 
-  background: #33404a;
+  background: transparent;
+
+  svg {
+    width: 22px;
+    height: 22px;
+
+    fill: #eaa955;
+  }
 `;
 
 export const SearchSection = styled.div`
@@ -54,6 +70,10 @@ export const SearchSection = styled.div`
   align-items: center;
 
   padding: 0 32px;
+
+  background: #ffffff;
+
+  box-sizing: border-box;
 `;
 
 export const SearchBar = styled.div`
@@ -69,13 +89,15 @@ export const SearchBar = styled.div`
 
   border-radius: 8px;
 
-  background: #22242d;
-  border: 1px solid #30323d;
+  background: #ffffff;
+  border: 1px solid #dedede;
+
+  box-sizing: border-box;
 `;
 
 export const SearchIcon = styled.span`
   font-size: 24px;
-  color: #a8abb5;
+  color: #777777;
 `;
 
 export const SearchInput = styled.input`
@@ -85,11 +107,11 @@ export const SearchInput = styled.input`
   outline: none;
 
   background: transparent;
-  color: #f5f5f7;
+  color: #252525;
 
   font-size: 16px;
 
   &::placeholder {
-    color: #8d909b;
+    color: #8d8d8d;
   }
 `;

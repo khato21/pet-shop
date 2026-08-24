@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch, RootState } from "../../store";
 
 import { createAnimalWithCategory } from "../../store/thunks/animalWithCategoryThunks";
+import { showError } from "../../utils/toast/toast";
 
 import {
   Overlay,
@@ -44,16 +45,21 @@ const AddAnimalCategoryModal = ({
   const [validationError, setValidationError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const showValidationError = (message: string) => {
+    setValidationError(message);
+    showError(message);
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
 
     if (!animalId) {
-      setValidationError("Please select an animal.");
+      showValidationError("Please select an animal.");
       return;
     }
 
     if (!categoryId) {
-      setValidationError("Please select a category.");
+      showValidationError("Please select a category.");
       return;
     }
 
@@ -63,7 +69,7 @@ const AddAnimalCategoryModal = ({
     );
 
     if (relationAlreadyExists) {
-      setValidationError("This animal is already assigned to this category.");
+      showValidationError("This animal is already assigned to this category.");
       return;
     }
 
@@ -80,11 +86,17 @@ const AddAnimalCategoryModal = ({
 
       onAdded();
     } catch {
-      setValidationError("Failed to add animal to category.");
+      showValidationError("Failed to add animal to category.");
     } finally {
       setSubmitting(false);
     }
   };
+
+  const sortedAnimals = [...animals].sort(
+    (a, b) =>
+      new Date(b.createdAt ?? 0).getTime() -
+      new Date(a.createdAt ?? 0).getTime(),
+  );
 
   return (
     <Overlay>
@@ -107,7 +119,7 @@ const AddAnimalCategoryModal = ({
             >
               <option value="">Select animal</option>
 
-              {animals.map((animal) => (
+              {sortedAnimals.map((animal) => (
                 <option key={animal.id} value={animal.id}>
                   {animal.name}
                 </option>

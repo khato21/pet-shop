@@ -23,7 +23,15 @@ const Sidebar = () => {
 
         <NavigationLink as={NavLink} to="/animals-with-categories">
           <Icon>♧</Icon>
-          <span>Animals With Categories</span>
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              textAlign: "left",
+            }}
+          >
+            Animals With Categories
+          </span>
         </NavigationLink>
       </Navigation>
     </SidebarWrapper>
