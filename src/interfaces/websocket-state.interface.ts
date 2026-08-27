@@ -1,5 +1,5 @@
 export interface WebSocketState {
-  connected: boolean;
-  loading: boolean;
-  error: string | null;
+    connected: boolean;
+    loading: boolean;
+    error: string | null;
 }

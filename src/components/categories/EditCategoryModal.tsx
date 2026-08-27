@@ -1,170 +1,170 @@
-import { useState } from "react";
-import { useDispatch } from "react-redux";
+import {useState} from "react";
+import {useDispatch} from "react-redux";
 
-import type { AppDispatch } from "../../store";
-import type { Category } from "../../interfaces/category.interface";
+import type {AppDispatch} from "../../store";
+import type {Category} from "../../interfaces/category.interface";
 
-import { updateCategory } from "../../store/thunks/categoryThunks";
-import { showError } from "../../utils/toast/toast";
+import {updateCategory} from "../../store/thunks/categoryThunks";
+import {showError} from "../../utils/toast/toast";
 
 import {
-  Overlay,
-  Modal,
-  Title,
-  Form,
-  Field,
-  Label,
-  Input,
-  Textarea,
-  ErrorMessage,
-  Actions,
-  CancelButton,
-  SubmitButton,
+    Overlay,
+    Modal,
+    Title,
+    Form,
+    Field,
+    Label,
+    Input,
+    Textarea,
+    ErrorMessage,
+    Actions,
+    CancelButton,
+    SubmitButton,
 } from "./EditCategoryModal.styles";
 
 interface EditCategoryModalProps {
-  category: Category;
-  onClose: () => void;
-  onUpdated: () => void;
+    category: Category;
+    onClose: () => void;
+    onUpdated: () => void;
 }
 
 const EditCategoryModal = ({
-  category,
-  onClose,
-  onUpdated,
-}: EditCategoryModalProps) => {
-  const dispatch = useDispatch<AppDispatch>();
+                               category,
+                               onClose,
+                               onUpdated,
+                           }: EditCategoryModalProps) => {
+    const dispatch = useDispatch<AppDispatch>();
 
-  const [title, setTitle] = useState(category.title);
-  const [description, setDescription] = useState(category.description);
+    const [title, setTitle] = useState(category.title);
+    const [description, setDescription] = useState(category.description);
 
-  const [validationError, setValidationError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+    const [validationError, setValidationError] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
-  const validateText = (value: string): string => {
-    const trimmedValue = value.trim();
+    const validateText = (value: string): string => {
+        const trimmedValue = value.trim();
 
-    if (!trimmedValue) {
-      return "This field is required.";
-    }
+        if (!trimmedValue) {
+            return "This field is required.";
+        }
 
-    if (!/^[a-zA-Zა-ჰ]+(?:[\s-][a-zA-Zა-ჰ]+)*$/.test(trimmedValue)) {
-      return "This field must contain only letters, spaces or hyphens.";
-    }
+        if (!/^[a-zA-Zა-ჰ]+(?:[\s-][a-zA-Zა-ჰ]+)*$/.test(trimmedValue)) {
+            return "This field must contain only letters, spaces or hyphens.";
+        }
 
-    const lettersOnly = trimmedValue.replace(/[\s-]/g, "");
+        const lettersOnly = trimmedValue.replace(/[\s-]/g, "");
 
-    if (lettersOnly.length < 2) {
-      return "This field must contain at least 2 letters.";
-    }
+        if (lettersOnly.length < 2) {
+            return "This field must contain at least 2 letters.";
+        }
 
-    return "";
-  };
+        return "";
+    };
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+    const handleSubmit = async (event: React.FormEvent) => {
+        event.preventDefault();
 
-    const trimmedTitle = title.trim();
-    const trimmedDescription = description.trim();
+        const trimmedTitle = title.trim();
+        const trimmedDescription = description.trim();
 
-    const titleError = validateText(trimmedTitle);
+        const titleError = validateText(trimmedTitle);
 
-    if (titleError) {
-      const message = `Category title: ${titleError}`;
+        if (titleError) {
+            const message = `Category title: ${titleError}`;
 
-      setValidationError(message);
-      showError(message);
+            setValidationError(message);
+            showError(message);
 
-      return;
-    }
+            return;
+        }
 
-    const descriptionError = validateText(trimmedDescription);
+        const descriptionError = validateText(trimmedDescription);
 
-    if (descriptionError) {
-      const message = `Category description: ${descriptionError}`;
+        if (descriptionError) {
+            const message = `Category description: ${descriptionError}`;
 
-      setValidationError(message);
-      showError(message);
+            setValidationError(message);
+            showError(message);
 
-      return;
-    }
+            return;
+        }
 
-    setValidationError("");
-    setSubmitting(true);
+        setValidationError("");
+        setSubmitting(true);
 
-    try {
-      await dispatch(
-        updateCategory({
-          id: category.id,
-          category: {
-            title: trimmedTitle,
-            description: trimmedDescription,
-          },
-        }),
-      ).unwrap();
+        try {
+            await dispatch(
+                updateCategory({
+                    id: category.id,
+                    category: {
+                        title: trimmedTitle,
+                        description: trimmedDescription,
+                    },
+                }),
+            ).unwrap();
 
-      onUpdated();
-    } catch {
-      const message = "Failed to update category.";
+            onUpdated();
+        } catch {
+            const message = "Failed to update category.";
 
-      setValidationError(message);
-      showError(message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
+            setValidationError(message);
+            showError(message);
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
-  return (
-    <Overlay>
-      <Modal>
-        <Title>Edit Category</Title>
+    return (
+        <Overlay>
+            <Modal>
+                <Title>Edit Category</Title>
 
-        <Form onSubmit={handleSubmit}>
-          <Field>
-            <Label htmlFor="edit-category-title">Title</Label>
+                <Form onSubmit={handleSubmit}>
+                    <Field>
+                        <Label htmlFor="edit-category-title">Title</Label>
 
-            <Input
-              id="edit-category-title"
-              type="text"
-              value={title}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                setValidationError("");
-              }}
-              placeholder="Enter category title"
-            />
-          </Field>
+                        <Input
+                            id="edit-category-title"
+                            type="text"
+                            value={title}
+                            onChange={(event) => {
+                                setTitle(event.target.value);
+                                setValidationError("");
+                            }}
+                            placeholder="Enter category title"
+                        />
+                    </Field>
 
-          <Field>
-            <Label htmlFor="edit-category-description">Description</Label>
+                    <Field>
+                        <Label htmlFor="edit-category-description">Description</Label>
 
-            <Textarea
-              id="edit-category-description"
-              value={description}
-              onChange={(event) => {
-                setDescription(event.target.value);
-                setValidationError("");
-              }}
-              placeholder="Enter category description"
-              rows={4}
-            />
-          </Field>
+                        <Textarea
+                            id="edit-category-description"
+                            value={description}
+                            onChange={(event) => {
+                                setDescription(event.target.value);
+                                setValidationError("");
+                            }}
+                            placeholder="Enter category description"
+                            rows={4}
+                        />
+                    </Field>
 
-          {validationError && <ErrorMessage>{validationError}</ErrorMessage>}
+                    {validationError && <ErrorMessage>{validationError}</ErrorMessage>}
 
-          <Actions>
-            <CancelButton type="button" onClick={onClose} disabled={submitting}>
-              Cancel
-            </CancelButton>
+                    <Actions>
+                        <CancelButton type="button" onClick={onClose} disabled={submitting}>
+                            Cancel
+                        </CancelButton>
 
-            <SubmitButton type="submit" disabled={submitting}>
-              {submitting ? "Updating..." : "Update"}
-            </SubmitButton>
-          </Actions>
-        </Form>
-      </Modal>
-    </Overlay>
-  );
+                        <SubmitButton type="submit" disabled={submitting}>
+                            {submitting ? "Updating..." : "Update"}
+                        </SubmitButton>
+                    </Actions>
+                </Form>
+            </Modal>
+        </Overlay>
+    );
 };
 
 export default EditCategoryModal;

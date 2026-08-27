@@ -1,17 +1,17 @@
-import { toast } from "react-toastify";
+import {toast} from "react-toastify";
 
 export const showSuccess = (message: string): void => {
-  toast.success(message);
+    toast.success(message);
 };
 
 export const showError = (message: string): void => {
-  toast.error(message);
+    toast.error(message);
 };
 
 export const showInfo = (message: string): void => {
-  toast.info(message);
+    toast.info(message);
 };
 
 export const showWarning = (message: string): void => {
-  toast.warning(message);
+    toast.warning(message);
 };
