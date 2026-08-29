@@ -28,26 +28,18 @@ export const useAnimals = () => {
   );
 
   const handleWebSocketMessage = useCallback(
-    async (message: WebSocketMessage) => {
-      if (message.type !== "RESOURCE_CHANGED") {
-        return;
+    (message: WebSocketMessage) => {
+      if (
+        message.type === "RESOURCE_CHANGED" &&
+        message.resource === "animals" &&
+        (message.action === "CREATE" ||
+          message.action === "UPDATE" ||
+          message.action === "DELETE")
+      ) {
+        loadAnimals();
       }
-
-      if (message.source !== "SHOP" || message.resource !== "animals") {
-        return;
-      }
-
-      console.log(
-        "ADMIN received SHOP WebSocket message:",
-        message.action,
-        message.id,
-      );
-
-      await dispatch(getAnimals()).unwrap();
-
-      console.log("ADMIN animals refreshed from SHOP change");
     },
-    [dispatch],
+    [loadAnimals],
   );
 
   const { sendMessage } = useWebSocket(handleWebSocketMessage);

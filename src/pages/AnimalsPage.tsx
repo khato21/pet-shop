@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -9,12 +9,10 @@ import EditAnimalModal from "../components/animals/EditAnimalModal";
 
 import type { Animal } from "../interfaces/animal.interface";
 
-import type { AppDispatch } from "../store";
+import type { AppDispatch, RootState } from "../store";
 
 import { getCategories } from "../store/thunks/categoryThunks";
 import { getAnimalWithCategories } from "../store/thunks/animalWithCategoryThunks";
-
-import { selectAnimalsWithCategories } from "../store/selectors/animalSelectors";
 
 import { normalizeSearch } from "../utils/search/normalizeSearch";
 
@@ -43,10 +41,25 @@ const AnimalsPage = () => {
 
   const { search } = useOutletContext<AdminLayoutContext>();
 
-  const { animals, loading, error, deleteAnimalById, sendMessage } =
-    useAnimals();
+  const {
+    animals,
+    loading: animalsLoading,
+    error: animalsError,
+    deleteAnimalById,
+    sendMessage,
+  } = useAnimals();
 
-  const animalsWithCategories = useSelector(selectAnimalsWithCategories);
+  const {
+    categories,
+    loading: categoriesLoading,
+    error: categoriesError,
+  } = useSelector((state: RootState) => state.categories);
+
+  const {
+    animalWithCategories,
+    loading: relationsLoading,
+    error: relationsError,
+  } = useSelector((state: RootState) => state.animalWithCategories);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
@@ -57,44 +70,90 @@ const AnimalsPage = () => {
   >(null);
 
   const previousAnimalsRef = useRef<Animal[]>([]);
-  const initializedAnimalsRef = useRef(false);
+  const isInitialFetchRef = useRef(true); // ⬅️ ინიციალიზაციის დროშა
+
   const recentlyChangedTimeoutRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
 
+  /*
+   * ---------------------------------------------------------
+   * Animals + Categories
+   * ---------------------------------------------------------
+   */
+  const animalsWithCategories = useMemo(() => {
+    return animals.map((animal) => {
+      const relatedCategoryIds = animalWithCategories
+        .filter((relation) => relation.animal_id === animal.id)
+        .map((relation) => relation.category_id);
+
+      const animalCategories = categories.filter((category) =>
+        relatedCategoryIds.includes(category.id),
+      );
+
+      return {
+        animal,
+        categories: animalCategories,
+      };
+    });
+  }, [animals, animalWithCategories, categories]);
+
+  /*
+   * ---------------------------------------------------------
+   * Load categories and animal-category relations
+   * ---------------------------------------------------------
+   */
   useEffect(() => {
     dispatch(getCategories());
     dispatch(getAnimalWithCategories());
   }, [dispatch]);
 
+  /*
+   * ---------------------------------------------------------
+   * Detect CREATE / UPDATE (REAL-TIME ONLY, NO REFRESH TRAP)
+   * ---------------------------------------------------------
+   */
   useEffect(() => {
-    if (loading) {
+    // 1. თუ ჯერ იტვირთება, არაფერს ვაკეთებთ
+    if (animalsLoading) {
       return;
     }
 
-    if (!initializedAnimalsRef.current) {
+    // 2. პირველი ჩატვირთვისას (დარეფრეში) უბრალოდ ვინახავთ მონაცემებს და გამვდივართ
+    if (isInitialFetchRef.current) {
       previousAnimalsRef.current = animals;
-      initializedAnimalsRef.current = true;
+      if (animals.length > 0) {
+        isInitialFetchRef.current = false; // ჩატვირთვა დასრულდა
+      }
       return;
     }
 
     const previousAnimals = previousAnimalsRef.current;
 
+    // ა) ახალი შექმნილი ცხოველის პოვნა
     const newlyCreatedAnimal = animals.find(
       (animal) =>
         !previousAnimals.some((previous) => previous.id === animal.id),
     );
 
+    // ბ) განახლებული ცხოველის პოვნა (შედარება ველების მიხედვით და არა updatedAt-ით)
     const updatedAnimal = animals.find((animal) => {
       const previousAnimal = previousAnimals.find(
         (previous) => previous.id === animal.id,
       );
 
-      if (!previousAnimal) {
-        return false;
-      }
+      if (!previousAnimal) return false;
 
-      return animal.updatedAt !== previousAnimal.updatedAt;
+      // ვამოწმებთ, შეიცვალა თუ არა რომელიმე შინაარსობრივი ველი რეალურ დროში
+      return (
+        animal.name !== previousAnimal.name ||
+        animal.priceGEL !== previousAnimal.priceGEL ||
+        animal.priceUSD !== previousAnimal.priceUSD ||
+        animal.description !== previousAnimal.description ||
+        animal.stock !== previousAnimal.stock ||
+        animal.isPopular !== previousAnimal.isPopular ||
+        animal.imageUrl !== previousAnimal.imageUrl
+      );
     });
 
     const changedAnimal = newlyCreatedAnimal ?? updatedAnimal;
@@ -113,8 +172,13 @@ const AnimalsPage = () => {
     }
 
     previousAnimalsRef.current = animals;
-  }, [animals, loading]);
+  }, [animals, animalsLoading]);
 
+  /*
+   * ---------------------------------------------------------
+   * Cleanup temporary timer
+   * ---------------------------------------------------------
+   */
   useEffect(() => {
     return () => {
       if (recentlyChangedTimeoutRef.current) {
@@ -123,6 +187,11 @@ const AnimalsPage = () => {
     };
   }, []);
 
+  /*
+   * ---------------------------------------------------------
+   * CREATE
+   * ---------------------------------------------------------
+   */
   const handleAnimalCreated = () => {
     setIsCreateModalOpen(false);
 
@@ -136,6 +205,11 @@ const AnimalsPage = () => {
     );
   };
 
+  /*
+   * ---------------------------------------------------------
+   * EDIT
+   * ---------------------------------------------------------
+   */
   const handleEditClick = (animal: Animal) => {
     setSelectedAnimal(animal);
   };
@@ -154,6 +228,11 @@ const AnimalsPage = () => {
     );
   };
 
+  /*
+   * ---------------------------------------------------------
+   * DELETE
+   * ---------------------------------------------------------
+   */
   const handleDeleteClick = async (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this animal?",
@@ -180,10 +259,20 @@ const AnimalsPage = () => {
     }
   };
 
+  /*
+   * ---------------------------------------------------------
+   * Price formatting
+   * ---------------------------------------------------------
+   */
   const formatPrice = (price: number): string => {
     return Number(price.toFixed(2)).toString();
   };
 
+  /*
+   * ---------------------------------------------------------
+   * Search
+   * ---------------------------------------------------------
+   */
   const normalizedSearch = normalizeSearch(search);
 
   const filteredAnimals = animalsWithCategories.filter(({ animal }) => {
@@ -194,6 +283,11 @@ const AnimalsPage = () => {
     return normalizeSearch(animal.name).includes(normalizedSearch);
   });
 
+  /*
+   * ---------------------------------------------------------
+   * Display ID
+   * ---------------------------------------------------------
+   */
   const animalsByCreationDate = [...animalsWithCategories].sort((a, b) => {
     const dateA = a.animal.createdAt
       ? new Date(a.animal.createdAt).getTime()
@@ -212,6 +306,11 @@ const AnimalsPage = () => {
     displayIdMap.set(animal.id, index + 1);
   });
 
+  /*
+   * ---------------------------------------------------------
+   * Final table order
+   * ---------------------------------------------------------
+   */
   const sortedAnimals = [...filteredAnimals].sort((a, b) => {
     if (recentlyChangedAnimalId === a.animal.id) {
       return -1;
@@ -232,8 +331,17 @@ const AnimalsPage = () => {
     return dateA - dateB;
   });
 
-  if (error && animals.length === 0) {
-    return error;
+  /*
+   * ---------------------------------------------------------
+   * Combined loading / error
+   * ---------------------------------------------------------
+   */
+  const loading = animalsLoading || categoriesLoading || relationsLoading;
+
+  const pageError = animalsError || categoriesError || relationsError;
+
+  if (pageError && animals.length === 0) {
+    return pageError;
   }
 
   return (
@@ -268,7 +376,7 @@ const AnimalsPage = () => {
           </thead>
 
           <tbody>
-            {sortedAnimals.map(({ animal, categories }) => {
+            {sortedAnimals.map(({ animal, categories: animalCategories }) => {
               const displayId = displayIdMap.get(animal.id);
 
               return (
@@ -296,9 +404,9 @@ const AnimalsPage = () => {
                   <td>{animal.stock}</td>
 
                   <td>
-                    {categories.length === 0
+                    {animalCategories.length === 0
                       ? "No category"
-                      : categories.map((category) => (
+                      : animalCategories.map((category) => (
                           <div key={category.id}>{category.title}</div>
                         ))}
                   </td>
