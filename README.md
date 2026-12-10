@@ -1,37 +1,44 @@
-# React + TypeScript + Vite
+# Pet Shop: Admin Panel
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The admin panel of the Pet Shop web application. Here pets and categories are created and managed; the [shop](https://github.com/khato21/pet-shop-frontend) shows them to customers.
 
-Currently, two official plugins are available:
+## Related repositories
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react)
-  uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc)
-  uses [SWC](https://swc.rs/)
+- Admin panel (this repo): https://github.com/khato21/pet-shop
+- Shop: https://github.com/khato21/pet-shop-frontend
+- WebSocket server: https://github.com/khato21/pet-shop-websocket
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it,
-see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Create, read, update and delete **pets** (name, price in USD and GEL, description, popularity, stock)
+- Create, read, update and delete **categories**
+- Add pets to categories and remove them
+- **Real-time updates with WebSocket**: when a pet is sold in the shop, its stock and sales appear in the admin panel right away, without refreshing the page
 
-## Expanding the Oxlint configuration
+## Data
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing
-`oxlint-tsgolint` and editing `.oxlintrc.json`:
+The data is stored through a REST API used in the course (the "resources" section), in three collections:
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+- `animals`: id, name, priceUSD, priceGEL, description, isPopular, stock
+- `categories`: id, title, description
+- `animals_with_categories`: id, animal_id, category_id (links pets to categories)
+
+Authentication is not part of this project: it was built before that topic was covered in the course.
+
+## Tech stack
+
+- React
+- TypeScript
+- Redux
+- styled-components
+- REST API
+- WebSocket
+
+## Getting started
+
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and
-categories.
+The API server and the WebSocket server need to be running as well.
